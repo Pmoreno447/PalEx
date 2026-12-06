@@ -80,7 +80,7 @@ public class BookingServiceTests {
     @DisplayName("Should save a pending booking on a free grid slot, dropping the seconds")
     void shouldCreateBooking_whenSlotIsOnGridAndFree(){
         when(userRepository.findByProviderId("user-1")).thenReturn(Optional.of(userTest));
-        when(courtRepository.findById(1L)).thenReturn(Optional.of(courtTest));
+        when(courtRepository.findWithLockById(1L)).thenReturn(Optional.of(courtTest));
         when(bookingRepository.existsOverlapping(any(), any(), any(), any())).thenReturn(false);
         when(bookingRepository.save(any(Booking.class))).thenAnswer(inv -> inv.getArgument(0));
         Session session = new Session();
@@ -105,7 +105,7 @@ public class BookingServiceTests {
     @DisplayName("Should reject a start time that is not on the court grid")
     void shouldNotCreateBooking_whenSlotIsOffGrid(){
         when(userRepository.findByProviderId("user-1")).thenReturn(Optional.of(userTest));
-        when(courtRepository.findById(1L)).thenReturn(Optional.of(courtTest));
+        when(courtRepository.findWithLockById(1L)).thenReturn(Optional.of(courtTest));
 
         BadRequestException exception = assertThrows(BadRequestException.class, () ->
             bookingService.createNewBooking("user-1", new BookingCreateRequest(1L, tomorrowAt(13, 45)))

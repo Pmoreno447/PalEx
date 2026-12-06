@@ -94,7 +94,7 @@ public class BookingService {
             throw new ConflictException("No puedes tener más de " + maxPendingBookings + " reservas pendientes de pago");
         }
 
-        Court court = courtRepository.findById(bookingRequest.courtId())
+        Court court = courtRepository.findWithLockById(bookingRequest.courtId())
             .orElseThrow(() -> new ResourceNotFoundException("Pista " + bookingRequest.courtId() + " no encontrada"));
 
         // Una pista inactiva no se puede reservar y responde igual que si no existiera, para no revelarla (ADR-006)
