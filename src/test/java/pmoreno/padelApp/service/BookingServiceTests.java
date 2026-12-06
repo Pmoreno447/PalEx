@@ -42,6 +42,7 @@ import pmoreno.padelApp.repository.UserRepository;
 public class BookingServiceTests {
     private static final int MAX_DAYS_AHEAD = 4;
     private static final int MAX_PENDING = 2;
+    private static final int CANCEL_DAYS_BEFORE = 1;
 
     @Mock
     private BookingRepository bookingRepository;
@@ -68,7 +69,8 @@ public class BookingServiceTests {
 
     @BeforeEach
     void setUp(){
-        bookingService = new BookingService(bookingRepository, courtRepository, userRepository, stripeService, MAX_DAYS_AHEAD, MAX_PENDING);
+        bookingService = new BookingService(bookingRepository, courtRepository, userRepository, stripeService,
+                                            MAX_DAYS_AHEAD, MAX_PENDING, CANCEL_DAYS_BEFORE);
         userTest = new User(1L, "Test Name", "user-1", "test@example.com", "CoolTestUser", "+34123456789", Role.USER);
         // Abre a las 09:00 con turnos de 90 min: 09:00, 10:30, 12:00, 13:30...
         courtTest = new Court("Court Test", BigDecimal.valueOf(12.0), true, 90, LocalTime.of(9, 0), LocalTime.of(23, 0));
@@ -78,7 +80,7 @@ public class BookingServiceTests {
     @DisplayName("Should save a pending booking on a free grid slot, dropping the seconds")
     void shouldCreateBooking_whenSlotIsOnGridAndFree(){
         when(userRepository.findByProviderId("user-1")).thenReturn(Optional.of(userTest));
-        when(courtRepository.findById(1L)).thenReturn(Optional.of(courtTest));
+        when(courtRepository.findWithLockById(1L)).thenReturn(Optional.of(courtTest));
         when(bookingRepository.existsOverlapping(any(), any(), any(), any())).thenReturn(false);
         when(bookingRepository.save(any(Booking.class))).thenAnswer(inv -> inv.getArgument(0));
         Session session = new Session();
@@ -103,7 +105,7 @@ public class BookingServiceTests {
     @DisplayName("Should reject a start time that is not on the court grid")
     void shouldNotCreateBooking_whenSlotIsOffGrid(){
         when(userRepository.findByProviderId("user-1")).thenReturn(Optional.of(userTest));
-        when(courtRepository.findById(1L)).thenReturn(Optional.of(courtTest));
+        when(courtRepository.findWithLockById(1L)).thenReturn(Optional.of(courtTest));
 
         BadRequestException exception = assertThrows(BadRequestException.class, () ->
             bookingService.createNewBooking("user-1", new BookingCreateRequest(1L, tomorrowAt(13, 45)))
@@ -151,5 +153,76 @@ public class BookingServiceTests {
         );
 
         assertEquals("Reserva con id " + bookingId + " no encontrada.", exception.getMessage());
+    }
+
+    // ---------- Confirmar el pago ----------
+
+    @Test
+    @DisplayName("Should keep the payment reference when the booking is paid")
+    void shouldStorePaymentIntent_whenBookingIsConfirmed(){
+        Booking booking = bookingStartingIn(72, BookingState.PENDING);
+        when(bookingRepository.findByPublicId(booking.getPublicId())).thenReturn(Optional.of(booking));
+
+        bookingService.confirmBooking(booking.getPublicId(), "pi_test");
+
+        assertEquals(BookingState.COMPLETED, booking.getState());
+        // Sin esta referencia no se podría reembolsar después
+        assertEquals("pi_test", booking.getPaymentIntentId());
+    }
+
+    // ---------- Cancelar ----------
+
+    // Reserva de userTest que empieza dentro de las horas indicadas
+    private Booking bookingStartingIn(int hours, BookingState state){
+        LocalDateTime start = LocalDateTime.now().plusHours(hours);
+        return new Booking(start, start.plusMinutes(90), BigDecimal.valueOf(12.0), state, courtTest, userTest);
+    }
+
+    @Test
+    @DisplayName("Should refund and cancel a paid booking within the cancellation period")
+    void shouldCancelBooking_whenPaidAndOnTime(){
+        Booking booking = bookingStartingIn(72, BookingState.COMPLETED);
+        when(bookingRepository.findByPublicIdAndUserProviderId(booking.getPublicId(), "user-1"))
+            .thenReturn(Optional.of(booking));
+
+        bookingService.bookingCancel("user-1", booking.getPublicId());
+
+        verify(stripeService).bookingRefund(booking);
+        assertEquals(BookingState.CANCELLED, booking.getState());
+    }
+
+    @Test
+    @DisplayName("Should not cancel a booking when the cancellation period is over")
+    void shouldNotCancelBooking_whenPeriodIsOver(){
+        // Empieza en 23 horas y el plazo es de 1 día: ya no se puede cancelar
+        Booking booking = bookingStartingIn(23, BookingState.COMPLETED);
+        when(bookingRepository.findByPublicIdAndUserProviderId(booking.getPublicId(), "user-1"))
+            .thenReturn(Optional.of(booking));
+
+        assertThrows(ConflictException.class, () -> bookingService.bookingCancel("user-1", booking.getPublicId()));
+
+        verify(stripeService, never()).bookingRefund(any());
+        assertEquals(BookingState.COMPLETED, booking.getState());
+    }
+
+    @Test
+    @DisplayName("Should not cancel a booking that has not been paid")
+    void shouldNotCancelBooking_whenNotPaid(){
+        Booking booking = bookingStartingIn(72, BookingState.PENDING);
+        when(bookingRepository.findByPublicIdAndUserProviderId(booking.getPublicId(), "user-1"))
+            .thenReturn(Optional.of(booking));
+
+        assertThrows(ConflictException.class, () -> bookingService.bookingCancel("user-1", booking.getPublicId()));
+
+        verify(stripeService, never()).bookingRefund(any());
+        assertEquals(BookingState.PENDING, booking.getState());
+    }
+
+    @Test
+    @DisplayName("Should not cancel a booking that does not exist or belongs to another user")
+    void shouldNotCancelBooking_whenNotFoundForUser(){
+        assertThrows(ResourceNotFoundException.class, () -> bookingService.bookingCancel("user-1", UUID.randomUUID()));
+
+        verify(stripeService, never()).bookingRefund(any());
     }
 }

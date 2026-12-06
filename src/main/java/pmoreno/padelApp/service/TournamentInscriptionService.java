@@ -51,8 +51,9 @@ public class TournamentInscriptionService {
         User user = userRepository.findByProviderId(providerId)
             .orElseThrow(() -> new ResourceNotFoundException("Usuario " + providerId + " no sincronizado con la base de datos."));
 
-        Tournament tournament = tournamentRepository.findByPublicId(tournamentId)
-            .orElseThrow(() -> new ResourceNotFoundException("El torneo con id " + tournamentId + "no existe"));
+        // Se bloquea antes de mirar las plazas: si dos personas van a por la última, la segunda espera y ya lo ve lleno (ADR-010)
+        Tournament tournament = tournamentRepository.findWithLockByPublicId(tournamentId)
+            .orElseThrow(() -> new ResourceNotFoundException("El torneo con id " + tournamentId + " no existe"));
 
         // Solo se admiten inscripciones mientras el torneo está abierto: ni empezado, ni terminado, ni cancelado
         if(tournament.getState() != TournamentState.OPEN){
@@ -96,6 +97,10 @@ public class TournamentInscriptionService {
     
     @Transactional 
     public void tournamentInscriptionCancel(String providerId, UUID inscriptionId){
+        // Se bloquea el torneo antes de cargar la inscripción: al revés, se decidiría con un estado que ya puede ser antiguo (ADR-010).
+        // No hace falta guardar el resultado: getTournament() devuelve ya el torneo bloqueado
+        tournamentRepository.findWithLockByInscription(inscriptionId);
+
         TournamentRegistration tournamentRegistration = tournamentInscriptionRepository.findByPublicIdAndUserProviderId(inscriptionId, providerId)
             .orElseThrow(() -> new ResourceNotFoundException("No estás inscrito en este torneo"));
 
@@ -116,6 +121,7 @@ public class TournamentInscriptionService {
         }
     }
 
+    // Sin bloqueo: pagar no cambia las plazas del torneo
     @Transactional
     public void confirmInscription(UUID publicId, String paymentIntentId){
         resolvePending(publicId, BookingState.COMPLETED, paymentIntentId);
@@ -123,6 +129,8 @@ public class TournamentInscriptionService {
 
     @Transactional
     public void expireInscription(UUID publicId){
+        // Vencer libera una plaza: se bloquea el torneo antes de cargar la inscripción, igual que al cancelar
+        tournamentRepository.findWithLockByInscription(publicId);
         resolvePending(publicId, BookingState.EXPIRED, null);
     }
 

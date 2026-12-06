@@ -105,7 +105,8 @@ public class TournamentService {
     // porque tournamentRefund no repite una devolución hecha y expireSession ignora las sesiones ya cerradas
     @Transactional
     public void cancelTournament(UUID publicId){
-        Tournament tournament = tournamentRepository.findByPublicId(publicId)
+        // Bloqueado durante toda la baja: nadie se inscribe ni cancela mientras se recorren las inscripciones (ADR-010)
+        Tournament tournament = tournamentRepository.findWithLockByPublicId(publicId)
             .orElseThrow(() -> new ResourceNotFoundException("Torneo no encontrado"));
 
         if(tournament.getState() == TournamentState.CANCELLED || tournament.getState() == TournamentState.FINISHED){

@@ -48,6 +48,9 @@ public class Booking {
     @JoinColumn (name = "user_id", nullable = false)
     private User user;
 
+    // Cobro de Stripe (pi_...), necesario para reembolsar. Es null hasta que se confirma el pago
+    private String paymentIntentId;
+
     protected Booking(){} // Exigido por JPA
 
     public Booking(LocalDateTime initDateTime, LocalDateTime endDateTime, BigDecimal amount,
@@ -106,6 +109,14 @@ public class Booking {
 
     public void setUser(User user){
         this.user = user;
+    }
+
+    public String getPaymentIntentId(){
+        return paymentIntentId;
+    }
+
+    public void setPaymentIntentId(String paymentIntentId){
+        this.paymentIntentId = paymentIntentId;
     }
 
     public Court getCourt(){

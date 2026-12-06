@@ -22,9 +22,9 @@ Historias de usuario completadas. El detalle de cada una está en el [roadmap](.
 - [x] HU-10 Pagar una reserva
 - [x] HU-11 Confirmación del pago
 - [x] HU-12 Vencimiento de reservas pendientes
-- [ ] HU-13 Cancelación y reembolso
+- [x] HU-13 Cancelación y reembolso
 - [ ] HU-14 Registro de los jugadores
-- [ ] HU-28 Reservas simultáneas del mismo turno
+- [x] HU-28 Reservas simultáneas del mismo turno (race condition)
 
 ## EP-04. Gestión de torneos
 
@@ -37,6 +37,8 @@ Historias de usuario completadas. El detalle de cada una está en el [roadmap](.
 - [x] HU-31 Cancelar inscripción
 - [x] HU-19 Ocupación de pistas
 - [ ] HU-20 Generación del cuadro
+- [x] HU-32 Inscripción simúltánea (race condition)
+- [x] HU-33 Cancelación simúltánea de un mismo turno, desajusta el contador de inscripciones (race condition)
 
 ## EP-05. Gestión del acceso a la pista
 

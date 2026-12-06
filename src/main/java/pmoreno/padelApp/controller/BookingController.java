@@ -47,6 +47,15 @@ public class BookingController {
     public BookingResponse getBooking(@PathVariable UUID bookingId, Authentication authentication) {
         return bookingService.getBooking(authentication.getName(), bookingId);
     }
+
+    // POST y no DELETE: la reserva no se borra, pasa a cancelada y se reembolsa.
+    // 204 = cancelada. Si no se puede, el service lanza la excepción y responde el handler (404, 409 o 502)
+    @PostMapping("/{bookingId}/cancel")
+    public ResponseEntity<Void> cancelBooking(@PathVariable UUID bookingId, Authentication authentication) {
+        bookingService.bookingCancel(authentication.getName(), bookingId);
+        return ResponseEntity.noContent().build();
+    }
+    
     
     
     public String getReservations() {
