@@ -1,6 +1,7 @@
 package pmoreno.padelApp.controller;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -255,5 +256,49 @@ public class TournamentControllerTests {
             .isOk();
 
         verify(tournamentService).getTournaments(true);
+    }
+
+    // ---------- DELETE /tournaments/{id} ----------
+
+    @Test
+    @DisplayName ("Should cancel a tournament when the user is admin")
+    void shouldCancelTournament_whenUserIsAdmin(){
+        UUID id = UUID.randomUUID();
+
+        restTestClient.delete()
+            .uri("/tournaments/{id}", id)
+            .header("Authorization", "Bearer tokenAdmin")
+            .exchange()
+            .expectStatus()
+            .isNoContent();
+
+        verify(tournamentService).cancelTournament(id);
+    }
+
+    @Test
+    @DisplayName ("Should forbid cancelling a tournament when the user is not admin")
+    void shouldForbidCancelTournament_whenUserIsNotAdmin(){
+        restTestClient.delete()
+            .uri("/tournaments/{id}", UUID.randomUUID())
+            .header("Authorization", "Bearer tokenUser")
+            .exchange()
+            .expectStatus()
+            .isForbidden();
+
+        verify(tournamentService, never()).cancelTournament(any());
+    }
+
+    @Test
+    @DisplayName ("Should return not found when cancelling a tournament that does not exist")
+    void shouldGetNotFound_whenCancellingMissingTournament(){
+        UUID id = UUID.randomUUID();
+        doThrow(new ResourceNotFoundException("Torneo no encontrado")).when(tournamentService).cancelTournament(id);
+
+        restTestClient.delete()
+            .uri("/tournaments/{id}", id)
+            .header("Authorization", "Bearer tokenAdmin")
+            .exchange()
+            .expectStatus()
+            .isNotFound();
     }
 }

@@ -20,6 +20,7 @@ import pmoreno.padelApp.exceptions.ResourceNotFoundException;
 import pmoreno.padelApp.model.BookingState;
 import pmoreno.padelApp.model.Tournament;
 import pmoreno.padelApp.model.TournamentRegistration;
+import pmoreno.padelApp.model.TournamentState;
 import pmoreno.padelApp.model.User;
 import pmoreno.padelApp.repository.TournamentInscriptionRepository;
 import pmoreno.padelApp.repository.TournamentRepository;
@@ -53,6 +54,10 @@ public class TournamentInscriptionService {
         Tournament tournament = tournamentRepository.findByPublicId(tournamentId)
             .orElseThrow(() -> new ResourceNotFoundException("El torneo con id " + tournamentId + "no existe"));
 
+        // Solo se admiten inscripciones mientras el torneo está abierto: ni empezado, ni terminado, ni cancelado
+        if(tournament.getState() != TournamentState.OPEN){
+            throw new ConflictException("El torneo " + tournament.getName() + " no admite inscripciones");
+        }
 
         if(tournament.getMaxSlots() != null && tournament.getActualSlots() >= tournament.getMaxSlots()){
             throw new ConflictException("El torneo " + tournament.getName() + " está lleno");
@@ -63,7 +68,9 @@ public class TournamentInscriptionService {
             tournamentInscriptionRepository.save(tournamentRegistration);
     
             Session session = stripeService.tournamentPayment(tournamentRegistration);
-    
+            // Se guarda para poder cerrar la sesión si el torneo se cancela antes de que se pague
+            tournamentRegistration.setStripeSessionId(session.getId());
+
             return new TournamentInscriptionResponse(tournamentRegistration.getPublicId(), session.getUrl());
         }
 

@@ -31,6 +31,7 @@ import pmoreno.padelApp.exceptions.ResourceNotFoundException;
 import pmoreno.padelApp.model.BookingState;
 import pmoreno.padelApp.model.Role;
 import pmoreno.padelApp.model.Tournament;
+import pmoreno.padelApp.model.TournamentState;
 import pmoreno.padelApp.model.TournamentRegistration;
 import pmoreno.padelApp.model.User;
 import pmoreno.padelApp.repository.TournamentInscriptionRepository;
@@ -73,6 +74,7 @@ public class TournamentInscriptionServiceTests {
         when(userRepository.findByProviderId("user-1")).thenReturn(Optional.of(userTest));
         when(tournamentRepository.findByPublicId(tournamentTest.getPublicId())).thenReturn(Optional.of(tournamentTest));
         Session session = new Session();
+        session.setId("cs_test_123");
         session.setUrl("https://checkout.test/session");
         when(stripeService.tournamentPayment(any(TournamentRegistration.class))).thenReturn(session);
 
@@ -91,6 +93,23 @@ public class TournamentInscriptionServiceTests {
         assertEquals("https://checkout.test/session", response.checkoutUrl());
         // La plaza se aparta ya en PENDING
         assertEquals(1, tournamentTest.getActualSlots());
+        // Se guarda la sesión para poder cerrarla si el torneo se cancela
+        assertEquals("cs_test_123", saved.getStripeSessionId());
+    }
+
+    @Test
+    @DisplayName("Should not create an inscription when the tournament is not open")
+    void shouldNotCreateInscription_whenTournamentIsNotOpen(){
+        tournamentTest.setState(TournamentState.CANCELLED);
+        when(userRepository.findByProviderId("user-1")).thenReturn(Optional.of(userTest));
+        when(tournamentRepository.findByPublicId(tournamentTest.getPublicId())).thenReturn(Optional.of(tournamentTest));
+
+        assertThrows(ConflictException.class, () ->
+            tournamentInscriptionService.tournamentRegistration("user-1", tournamentTest.getPublicId())
+        );
+
+        verify(tournamentInscriptionRepository, never()).save(any());
+        verify(stripeService, never()).tournamentPayment(any());
     }
 
     @Test

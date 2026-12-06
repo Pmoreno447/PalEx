@@ -150,4 +150,17 @@ public class StripeService {
 
         return refund;
     }
+
+    // Cierra una sesión de pago para que ya no se pueda pagar. Stripe solo deja vencer las abiertas:
+    // si ya venció o se pagó no se hace nada, así que llamarlo dos veces es seguro
+    public void expireSession(String sessionId){
+        try {
+            Session session = stripeClient.checkout().sessions().retrieve(sessionId);
+            if("open".equals(session.getStatus())){
+                stripeClient.checkout().sessions().expire(sessionId);
+            }
+        } catch (StripeException e) {
+            throw new PaymentGatewayException("No se pudo cerrar la sesión de pago", e);
+        }
+    }
 }

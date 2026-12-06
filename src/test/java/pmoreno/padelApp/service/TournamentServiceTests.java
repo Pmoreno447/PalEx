@@ -17,6 +17,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -32,11 +33,16 @@ import pmoreno.padelApp.dto.Tournament.TournamentResponse;
 import pmoreno.padelApp.exceptions.BadRequestException;
 import pmoreno.padelApp.exceptions.ConflictException;
 import pmoreno.padelApp.exceptions.ResourceNotFoundException;
+import pmoreno.padelApp.model.BookingState;
 import pmoreno.padelApp.model.Court;
+import pmoreno.padelApp.model.Role;
 import pmoreno.padelApp.model.Tournament;
+import pmoreno.padelApp.model.TournamentRegistration;
 import pmoreno.padelApp.model.TournamentState;
+import pmoreno.padelApp.model.User;
 import pmoreno.padelApp.repository.BookingRepository;
 import pmoreno.padelApp.repository.CourtRepository;
+import pmoreno.padelApp.repository.TournamentInscriptionRepository;
 import pmoreno.padelApp.repository.TournamentRepository;
 
 @ExtendWith(MockitoExtension.class)
@@ -53,6 +59,12 @@ public class TournamentServiceTests {
     @Mock
     private BookingRepository bookingRepository;
 
+    @Mock
+    private TournamentInscriptionRepository tournamentInscriptionRepository;
+
+    @Mock
+    private StripeService stripeService;
+
     private TournamentService tournamentService;
 
     private Court courtTest;
@@ -65,7 +77,8 @@ public class TournamentServiceTests {
 
     @BeforeEach
     void setUp(){
-        tournamentService = new TournamentService(tournamentRepository, courtRepository, bookingRepository);
+        tournamentService = new TournamentService(tournamentRepository, courtRepository, bookingRepository,
+                                                  tournamentInscriptionRepository, stripeService);
         courtTest = new Court("Court Test", BigDecimal.valueOf(12.0), true, 90, LocalTime.of(9, 0), LocalTime.of(23, 0));
     }
 
@@ -197,5 +210,62 @@ public class TournamentServiceTests {
 
         assertEquals(2, response.size());
         verify(tournamentRepository, never()).findByStateOrderByStartDateAsc(any());
+    }
+
+    // ---------- Baja de un torneo ----------
+
+    private TournamentRegistration registration(Tournament tournament, BookingState state, String sessionId){
+        User user = new User(1L, "Test Name", "user-1", "test@example.com", "CoolTestUser", "+34123456789", Role.USER);
+        TournamentRegistration registration = new TournamentRegistration(tournament, user, LocalDateTime.now(),
+                                                                         new BigDecimal("15.00"), state);
+        registration.setStripeSessionId(sessionId);
+        return registration;
+    }
+
+    @Test
+    @DisplayName("Should refund paid inscriptions, close unpaid sessions and cancel the tournament")
+    void shouldCancelTournament_andHandleEachInscription(){
+        Tournament open = tournament(TournamentState.OPEN);
+        TournamentRegistration paid = registration(open, BookingState.COMPLETED, "cs_paid");
+        TournamentRegistration pending = registration(open, BookingState.PENDING, "cs_pending");
+        TournamentRegistration expired = registration(open, BookingState.EXPIRED, "cs_expired");
+        when(tournamentRepository.findByPublicId(open.getPublicId())).thenReturn(Optional.of(open));
+        when(tournamentInscriptionRepository.findByTournament(open)).thenReturn(List.of(paid, pending, expired));
+
+        tournamentService.cancelTournament(open.getPublicId());
+
+        // Solo se devuelve el dinero de la pagada, y solo se cierra la sesión de la pendiente
+        verify(stripeService).tournamentRefund(paid);
+        verify(stripeService, never()).tournamentRefund(pending);
+        verify(stripeService, never()).tournamentRefund(expired);
+        verify(stripeService).expireSession("cs_pending");
+        verify(stripeService, never()).expireSession("cs_expired");
+
+        assertEquals(BookingState.CANCELLED, paid.getState());
+        assertEquals(BookingState.CANCELLED, pending.getState());
+        assertEquals(BookingState.EXPIRED, expired.getState());
+        assertEquals(TournamentState.CANCELLED, open.getState());
+    }
+
+    @Test
+    @DisplayName("Should not cancel a tournament that does not exist")
+    void shouldNotCancelTournament_whenNotFound(){
+        UUID tournamentId = UUID.randomUUID();
+        when(tournamentRepository.findByPublicId(tournamentId)).thenReturn(Optional.empty());
+
+        assertThrows(ResourceNotFoundException.class, () -> tournamentService.cancelTournament(tournamentId));
+
+        verifyNoInteractions(stripeService);
+    }
+
+    @Test
+    @DisplayName("Should not cancel a tournament that is already cancelled")
+    void shouldNotCancelTournament_whenAlreadyCancelled(){
+        Tournament cancelled = tournament(TournamentState.CANCELLED);
+        when(tournamentRepository.findByPublicId(cancelled.getPublicId())).thenReturn(Optional.of(cancelled));
+
+        assertThrows(ConflictException.class, () -> tournamentService.cancelTournament(cancelled.getPublicId()));
+
+        verifyNoInteractions(stripeService, tournamentInscriptionRepository);
     }
 }

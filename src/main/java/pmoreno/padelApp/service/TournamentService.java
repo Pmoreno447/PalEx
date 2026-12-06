@@ -17,9 +17,11 @@ import pmoreno.padelApp.exceptions.ResourceNotFoundException;
 import pmoreno.padelApp.model.BookingState;
 import pmoreno.padelApp.model.Court;
 import pmoreno.padelApp.model.Tournament;
+import pmoreno.padelApp.model.TournamentRegistration;
 import pmoreno.padelApp.model.TournamentState;
 import pmoreno.padelApp.repository.BookingRepository;
 import pmoreno.padelApp.repository.CourtRepository;
+import pmoreno.padelApp.repository.TournamentInscriptionRepository;
 import pmoreno.padelApp.repository.TournamentRepository;
 
 @Service 
@@ -27,13 +29,19 @@ public class TournamentService {
     private final TournamentRepository tournamentRepository;
     private final CourtRepository courtRepository;
     private final BookingRepository bookingRepository;
+    private final TournamentInscriptionRepository tournamentInscriptionRepository;
+    private final StripeService stripeService;
 
-    public TournamentService(TournamentRepository tournamentRepository, 
+    public TournamentService(TournamentRepository tournamentRepository,
                                 CourtRepository courtRepository,
-                                BookingRepository bookingRepository){
+                                BookingRepository bookingRepository,
+                                TournamentInscriptionRepository tournamentInscriptionRepository,
+                                StripeService stripeService){
         this.tournamentRepository = tournamentRepository;
         this.courtRepository = courtRepository;
         this.bookingRepository = bookingRepository;
+        this.tournamentInscriptionRepository = tournamentInscriptionRepository;
+        this.stripeService = stripeService;
     }
 
     @Transactional 
@@ -90,5 +98,36 @@ public class TournamentService {
         return tournaments.stream()
             .map(TournamentListResponse::from)
             .toList();
+    }
+
+    // Baja lógica (HU-17): el torneo queda CANCELLED, no se borra, para conservar el historial de inscripciones y reembolsos.
+    // Si un reembolso falla a mitad, la BD se deshace pero Stripe ya ha devuelto los anteriores: reintentar es seguro,
+    // porque tournamentRefund no repite una devolución hecha y expireSession ignora las sesiones ya cerradas
+    @Transactional
+    public void cancelTournament(UUID publicId){
+        Tournament tournament = tournamentRepository.findByPublicId(publicId)
+            .orElseThrow(() -> new ResourceNotFoundException("Torneo no encontrado"));
+
+        if(tournament.getState() == TournamentState.CANCELLED || tournament.getState() == TournamentState.FINISHED){
+            throw new ConflictException("El torneo " + tournament.getName() + " no se puede cancelar en su estado actual");
+        }
+
+        for(TournamentRegistration registration : tournamentInscriptionRepository.findByTournament(tournament)){
+            if(registration.getState() == BookingState.COMPLETED){
+                // Pagada: se devuelve el importe
+                stripeService.tournamentRefund(registration);
+                registration.setState(BookingState.CANCELLED);
+            }
+            else if(registration.getState() == BookingState.PENDING){
+                // Sin pagar: no hay nada que devolver, pero se cierra la sesión para que nadie pague un torneo cancelado
+                if(registration.getStripeSessionId() != null){
+                    stripeService.expireSession(registration.getStripeSessionId());
+                }
+                registration.setState(BookingState.CANCELLED);
+            }
+            // EXPIRED o CANCELLED: ya no ocupan plaza ni tienen dinero pendiente
+        }
+
+        tournament.setState(TournamentState.CANCELLED);
     }
 }

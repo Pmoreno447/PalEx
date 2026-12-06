@@ -52,6 +52,9 @@ public class TournamentRegistration {
     @Column(unique = true)
     private String paymentIntentId;
 
+    // Sesión de Checkout: hace falta para vencerla si el torneo se cancela antes de que se pague
+    private String stripeSessionId;
+
     protected TournamentRegistration(){} // Exigido por JPA
 
     public TournamentRegistration(Tournament tournament, User user, LocalDateTime registeredAt,
@@ -117,5 +120,13 @@ public class TournamentRegistration {
 
     public void setPaymentIntentId(String paymentIntentId){
         this.paymentIntentId = paymentIntentId;
+    }
+
+    public String getStripeSessionId(){
+        return stripeSessionId;
+    }
+
+    public void setStripeSessionId(String stripeSessionId){
+        this.stripeSessionId = stripeSessionId;
     }
 }
