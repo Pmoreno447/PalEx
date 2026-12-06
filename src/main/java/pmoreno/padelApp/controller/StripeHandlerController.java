@@ -69,7 +69,7 @@ public class StripeHandlerController {
                 String typeConfirmed = paymentType(sessionConfirmed);
                 String paymentIntentId = sessionConfirmed.getPaymentIntent();
                 if(StripeService.PAYMENT_TYPE_BOOKING.equals(typeConfirmed)){
-                    bookingService.confirmBooking(referenceId(sessionConfirmed));
+                    bookingService.confirmBooking(referenceId(sessionConfirmed), paymentIntentId);
                 } else if(StripeService.PAYMENT_TYPE_TOURNAMENT.equals(typeConfirmed)){
                     tournamentInscriptionService.confirmInscription(referenceId(sessionConfirmed), paymentIntentId);
                 }

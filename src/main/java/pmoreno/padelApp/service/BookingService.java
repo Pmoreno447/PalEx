@@ -39,16 +39,19 @@ public class BookingService {
     private final UserRepository userRepository;
     private final int maxDaysAhead;
     private final int maxPendingBookings;
+    private final int cancelDaysBefore;
 
 
     public BookingService(BookingRepository bookingRepository, CourtRepository courtRepository, UserRepository userRepository, StripeService stripeService,
                           @Value("${app.booking.max-days-ahead}") int maxDaysAhead,
-                          @Value("${app.booking.max-pending}") int maxPendingBookings){
+                          @Value("${app.booking.max-pending}") int maxPendingBookings,
+                          @Value("${app.booking.cancel-days-before}") int cancelDaysBefore){
         this.bookingRepository = bookingRepository;
         this.courtRepository = courtRepository;
         this.userRepository = userRepository;
         this.maxDaysAhead = maxDaysAhead;
         this.maxPendingBookings = maxPendingBookings;
+        this.cancelDaysBefore = cancelDaysBefore;
         this.stripeService = stripeService;
     }
 
@@ -122,18 +125,18 @@ public class BookingService {
     }
 
     @Transactional
-    public void confirmBooking(UUID publicId){
-        resolvePending(publicId, BookingState.COMPLETED);
+    public void confirmBooking(UUID publicId, String paymentIntentId){
+        resolvePending(publicId, BookingState.COMPLETED, paymentIntentId);
     }
 
     @Transactional
     public void expireBooking(UUID publicId){
-        resolvePending(publicId, BookingState.EXPIRED);
+        resolvePending(publicId, BookingState.EXPIRED, null);
     }
 
     // Stripe puede reenviar el mismo evento: solo se cambia el estado si la reserva sigue pendiente.
     // Si no existe (p. ej. se reinició la BD en memoria) reintentar no lo arregla, así que se avisa en el log y se ignora
-    private void resolvePending(UUID publicId, BookingState newState){
+    private void resolvePending(UUID publicId, BookingState newState, String paymentIntentId){
         Optional<Booking> booking = bookingRepository.findByPublicId(publicId);
         if(booking.isEmpty()){
             log.warn("Evento de pago para la reserva {}, que no existe", publicId);
@@ -141,11 +144,35 @@ public class BookingService {
         }
         if(booking.get().getState() == BookingState.PENDING){
             booking.get().setState(newState);
+            booking.get().setPaymentIntentId(paymentIntentId);
         }
     }
 
     public BookingResponse getBooking(String providerId, UUID bookingId){
         return BookingResponse.from(bookingRepository.findByPublicIdAndUserProviderId(bookingId, providerId)
             .orElseThrow(()-> new ResourceNotFoundException("Reserva con id " + bookingId + " no encontrada.")));
+    }
+
+    // Cancela una reserva pagada y devuelve el importe. El turno queda libre solo: CANCELLED no cuenta como ocupado
+    @Transactional
+    public void bookingCancel(String providerId, UUID bookingId){
+        // Solo la encuentra si es del usuario: si no es suya se trata como inexistente
+        Booking booking = bookingRepository.findByPublicIdAndUserProviderId(bookingId, providerId)
+            .orElseThrow(() -> new ResourceNotFoundException("Reserva con id " + bookingId + " no encontrada."));
+
+        // Plazo de cancelación: hasta cancelDaysBefore días antes del turno (turno el 4 a las 9:00 y 1 día -> hasta el 3 a las 9:00)
+        LocalDateTime deadline = booking.getInitDateTime().minusDays(cancelDaysBefore);
+        if(!LocalDateTime.now().isBefore(deadline)){
+            throw new ConflictException("El plazo para cancelar la reserva terminó el " + deadline);
+        }
+
+        // Solo se devuelve lo que está pagado: ni pendientes, ni vencidas, ni ya canceladas
+        if(booking.getState() != BookingState.COMPLETED){
+            throw new ConflictException("El estado de la reserva no permite su cancelación");
+        }
+
+        // Primero el reembolso: si Stripe falla, salta la excepción y la reserva sigue como estaba
+        stripeService.bookingRefund(booking);
+        booking.setState(BookingState.CANCELLED);
     }
 }
