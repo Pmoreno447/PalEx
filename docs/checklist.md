@@ -28,11 +28,14 @@ Historias de usuario completadas. El detalle de cada una está en el [roadmap](.
 
 ## EP-04. Gestión de torneos
 
-- [ ] HU-15 Alta de un torneo
+- [x] HU-15 Alta de un torneo
 - [ ] HU-16 Modificación de un torneo
-- [ ] HU-17 Baja de un torneo
-- [ ] HU-18 Inscripción en un torneo
-- [ ] HU-19 Ocupación de pistas
+- [x] HU-29 Consultar torneos
+- [x] HU-30 Consultar inscripciones
+- [x] HU-17 Baja de un torneo
+- [x] HU-18 Inscripción en un torneo
+- [x] HU-31 Cancelar inscripción
+- [x] HU-19 Ocupación de pistas
 - [ ] HU-20 Generación del cuadro
 
 ## EP-05. Gestión del acceso a la pista

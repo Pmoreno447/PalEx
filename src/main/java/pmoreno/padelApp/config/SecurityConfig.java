@@ -22,8 +22,10 @@ public class SecurityConfig {
                 .requestMatchers(PathRequest.toH2Console()).permitAll() // solo en dev estoy haciendo pruebas
                 .requestMatchers(HttpMethod.GET, "/courts").permitAll()
                 .requestMatchers(HttpMethod.GET, "/courts/*/availability").permitAll()
+                .requestMatchers(HttpMethod.GET, "/tournaments", "/tournaments/*").permitAll() // público: sin sesión se ven solo los abiertos
                 .requestMatchers("/users/**").authenticated()
                 .requestMatchers("/bookings/**").authenticated()
+                .requestMatchers("/inscriptions/**").authenticated()
                 .requestMatchers(HttpMethod.POST, "/handler/stripe").permitAll() // lo llama Stripe, sin JWT: se autentica con la firma del evento
                 .anyRequest().hasRole("ADMIN"))
             .oauth2ResourceServer(oauth2 -> oauth2.jwt((jwt) -> jwt.jwtAuthenticationConverter(userJwtConverter)))
