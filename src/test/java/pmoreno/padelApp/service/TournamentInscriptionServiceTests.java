@@ -72,7 +72,7 @@ public class TournamentInscriptionServiceTests {
     @DisplayName("Should save a pending inscription with the tournament price and return the checkout url")
     void shouldCreateInscription_whenTournamentExists(){
         when(userRepository.findByProviderId("user-1")).thenReturn(Optional.of(userTest));
-        when(tournamentRepository.findByPublicId(tournamentTest.getPublicId())).thenReturn(Optional.of(tournamentTest));
+        when(tournamentRepository.findWithLockByPublicId(tournamentTest.getPublicId())).thenReturn(Optional.of(tournamentTest));
         Session session = new Session();
         session.setId("cs_test_123");
         session.setUrl("https://checkout.test/session");
@@ -102,7 +102,7 @@ public class TournamentInscriptionServiceTests {
     void shouldNotCreateInscription_whenTournamentIsNotOpen(){
         tournamentTest.setState(TournamentState.CANCELLED);
         when(userRepository.findByProviderId("user-1")).thenReturn(Optional.of(userTest));
-        when(tournamentRepository.findByPublicId(tournamentTest.getPublicId())).thenReturn(Optional.of(tournamentTest));
+        when(tournamentRepository.findWithLockByPublicId(tournamentTest.getPublicId())).thenReturn(Optional.of(tournamentTest));
 
         assertThrows(ConflictException.class, () ->
             tournamentInscriptionService.tournamentRegistration("user-1", tournamentTest.getPublicId())
@@ -117,7 +117,7 @@ public class TournamentInscriptionServiceTests {
     void shouldNotCreateInscription_whenTournamentIsFull(){
         tournamentTest.setActualSlots(16); // maxSlots = 16
         when(userRepository.findByProviderId("user-1")).thenReturn(Optional.of(userTest));
-        when(tournamentRepository.findByPublicId(tournamentTest.getPublicId())).thenReturn(Optional.of(tournamentTest));
+        when(tournamentRepository.findWithLockByPublicId(tournamentTest.getPublicId())).thenReturn(Optional.of(tournamentTest));
 
         assertThrows(ConflictException.class, () ->
             tournamentInscriptionService.tournamentRegistration("user-1", tournamentTest.getPublicId())
@@ -133,7 +133,7 @@ public class TournamentInscriptionServiceTests {
     void shouldNotCreateInscription_whenTournamentDoesNotExist(){
         UUID tournamentId = UUID.randomUUID();
         when(userRepository.findByProviderId("user-1")).thenReturn(Optional.of(userTest));
-        when(tournamentRepository.findByPublicId(tournamentId)).thenReturn(Optional.empty());
+        when(tournamentRepository.findWithLockByPublicId(tournamentId)).thenReturn(Optional.empty());
 
         assertThrows(ResourceNotFoundException.class, () ->
             tournamentInscriptionService.tournamentRegistration("user-1", tournamentId)

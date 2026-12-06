@@ -51,8 +51,9 @@ public class TournamentInscriptionService {
         User user = userRepository.findByProviderId(providerId)
             .orElseThrow(() -> new ResourceNotFoundException("Usuario " + providerId + " no sincronizado con la base de datos."));
 
-        Tournament tournament = tournamentRepository.findByPublicId(tournamentId)
-            .orElseThrow(() -> new ResourceNotFoundException("El torneo con id " + tournamentId + "no existe"));
+        // Se bloquea antes de mirar las plazas: si dos personas van a por la última, la segunda espera y ya lo ve lleno (ADR-010)
+        Tournament tournament = tournamentRepository.findWithLockByPublicId(tournamentId)
+            .orElseThrow(() -> new ResourceNotFoundException("El torneo con id " + tournamentId + " no existe"));
 
         // Solo se admiten inscripciones mientras el torneo está abierto: ni empezado, ni terminado, ni cancelado
         if(tournament.getState() != TournamentState.OPEN){
