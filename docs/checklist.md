@@ -22,7 +22,7 @@ Historias de usuario completadas. El detalle de cada una está en el [roadmap](.
 - [x] HU-10 Pagar una reserva
 - [x] HU-11 Confirmación del pago
 - [x] HU-12 Vencimiento de reservas pendientes
-- [ ] HU-13 Cancelación y reembolso
+- [x] HU-13 Cancelación y reembolso
 - [ ] HU-14 Registro de los jugadores
 - [ ] HU-28 Reservas simultáneas del mismo turno (race condition)
 
