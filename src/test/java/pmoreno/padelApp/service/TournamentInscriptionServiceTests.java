@@ -3,8 +3,10 @@ package pmoreno.padelApp.service;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
@@ -19,6 +21,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -167,6 +170,10 @@ public class TournamentInscriptionServiceTests {
         assertEquals(BookingState.CANCELLED, registration.getState());
         // Cancelar libera la plaza
         assertEquals(0, registration.getTournament().getActualSlots());
+        // El torneo se bloquea antes de leer el estado de la inscripción, no después
+        InOrder order = inOrder(tournamentRepository, tournamentInscriptionRepository);
+        order.verify(tournamentRepository).findWithLockByInscription(registration.getPublicId());
+        order.verify(tournamentInscriptionRepository).findByPublicIdAndUserProviderId(registration.getPublicId(), "user-1");
     }
 
     @Test
@@ -212,6 +219,9 @@ public class TournamentInscriptionServiceTests {
 
         assertEquals(BookingState.EXPIRED, registration.getState());
         assertEquals(0, registration.getTournament().getActualSlots());
+        InOrder order = inOrder(tournamentRepository, tournamentInscriptionRepository);
+        order.verify(tournamentRepository).findWithLockByInscription(registration.getPublicId());
+        order.verify(tournamentInscriptionRepository).findByPublicId(registration.getPublicId());
     }
 
     @Test
@@ -225,6 +235,8 @@ public class TournamentInscriptionServiceTests {
 
         assertEquals(BookingState.COMPLETED, registration.getState());
         assertEquals(1, registration.getTournament().getActualSlots());
+        // Pagar no cambia las plazas, así que no hace esperar a nadie
+        verifyNoInteractions(tournamentRepository);
     }
 
     // ---------- Consultar ----------

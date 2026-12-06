@@ -38,7 +38,7 @@ Historias de usuario completadas. El detalle de cada una está en el [roadmap](.
 - [x] HU-19 Ocupación de pistas
 - [ ] HU-20 Generación del cuadro
 - [x] HU-32 Inscripción simúltánea (race condition)
-- [ ] HU-33 Cancelación simúltánea de un mismo turno, desajusta el contador de inscripciones (race condition)
+- [x] HU-33 Cancelación simúltánea de un mismo turno, desajusta el contador de inscripciones (race condition)
 
 ## EP-05. Gestión del acceso a la pista
 

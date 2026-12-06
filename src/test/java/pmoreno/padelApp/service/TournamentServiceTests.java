@@ -229,7 +229,7 @@ public class TournamentServiceTests {
         TournamentRegistration paid = registration(open, BookingState.COMPLETED, "cs_paid");
         TournamentRegistration pending = registration(open, BookingState.PENDING, "cs_pending");
         TournamentRegistration expired = registration(open, BookingState.EXPIRED, "cs_expired");
-        when(tournamentRepository.findByPublicId(open.getPublicId())).thenReturn(Optional.of(open));
+        when(tournamentRepository.findWithLockByPublicId(open.getPublicId())).thenReturn(Optional.of(open));
         when(tournamentInscriptionRepository.findByTournament(open)).thenReturn(List.of(paid, pending, expired));
 
         tournamentService.cancelTournament(open.getPublicId());
@@ -251,7 +251,7 @@ public class TournamentServiceTests {
     @DisplayName("Should not cancel a tournament that does not exist")
     void shouldNotCancelTournament_whenNotFound(){
         UUID tournamentId = UUID.randomUUID();
-        when(tournamentRepository.findByPublicId(tournamentId)).thenReturn(Optional.empty());
+        when(tournamentRepository.findWithLockByPublicId(tournamentId)).thenReturn(Optional.empty());
 
         assertThrows(ResourceNotFoundException.class, () -> tournamentService.cancelTournament(tournamentId));
 
@@ -262,7 +262,7 @@ public class TournamentServiceTests {
     @DisplayName("Should not cancel a tournament that is already cancelled")
     void shouldNotCancelTournament_whenAlreadyCancelled(){
         Tournament cancelled = tournament(TournamentState.CANCELLED);
-        when(tournamentRepository.findByPublicId(cancelled.getPublicId())).thenReturn(Optional.of(cancelled));
+        when(tournamentRepository.findWithLockByPublicId(cancelled.getPublicId())).thenReturn(Optional.of(cancelled));
 
         assertThrows(ConflictException.class, () -> tournamentService.cancelTournament(cancelled.getPublicId()));
 
