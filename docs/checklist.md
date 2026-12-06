@@ -24,7 +24,7 @@ Historias de usuario completadas. El detalle de cada una está en el [roadmap](.
 - [x] HU-12 Vencimiento de reservas pendientes
 - [x] HU-13 Cancelación y reembolso
 - [ ] HU-14 Registro de los jugadores
-- [ ] HU-28 Reservas simultáneas del mismo turno (race condition)
+- [x] HU-28 Reservas simultáneas del mismo turno (race condition)
 
 ## EP-04. Gestión de torneos
 
