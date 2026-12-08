@@ -49,8 +49,9 @@ La aplicación no tiene perfil por defecto: en el servidor hay que indicar `prod
 | `STRIPE_SECRET_KEY` | Clave secreta de Stripe |
 | `STRIPE_WEBHOOK_SECRET` | Secreto del webhook, creado en Stripe para `https://tu-dominio/handler/stripe` con los eventos `checkout.session.completed` y `checkout.session.expired` |
 | `FRONTEND_URL` | Dirección del frontend, a la que se vuelve después de pagar |
+| `TZ` | Zona horaria del club, por ejemplo `Europe/Madrid` |
 
-Si falta alguna, la aplicación no arranca. Flyway crea y actualiza las tablas al arrancar, a partir de los ficheros de `src/main/resources/db/migration`.
+Si falta alguna, la aplicación no arranca, salvo con `TZ`: sin ella usa la hora del servidor, que suele ser UTC, y dejaría reservar turnos ya empezados o cancelar fuera de plazo. Flyway crea y actualiza las tablas al arrancar, a partir de los ficheros de `src/main/resources/db/migration`.
 
 ### Proveedor de identidad
 

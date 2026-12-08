@@ -77,6 +77,16 @@ public class ErrorResponsesTests {
                 .jsonPath("$.detail").isEqualTo("El cuerpo de la petición no es válido");
     }
 
+    // toISOString() da la hora en UTC, acabada en Z. Si se aceptara, se guardaría como si fuera la hora del club
+    @Test
+    @DisplayName("Should reject a date with time zone instead of dropping it")
+    void shouldReturnBadRequest_whenDateHasTimeZone(){
+        postBookingAsUser("{\"courtId\": 1, \"initTime\": \"2020-01-01T08:00:00.000Z\"}")
+            .expectStatus().isBadRequest()
+            .expectBody()
+                .jsonPath("$.detail").isEqualTo("El cuerpo de la petición no es válido");
+    }
+
     @Test
     @DisplayName("Should explain an unauthorized error and keep the WWW-Authenticate header when there is no token")
     void shouldReturnProblem_whenUnauthorized(){

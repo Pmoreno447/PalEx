@@ -50,7 +50,7 @@ public class OpenApiConfig {
                 Los errores se explican en `docs/errors.md`.
 
                 Las fechas van en la hora local del club y sin zona horaria: `2026-12-10T09:00:00`. \
-                No uses `toISOString()`: da la hora en UTC, y la `Z` del final se ignora."""))
+                Las que acaban en `Z`, como las de `toISOString()`, se rechazan. Una fecha sin rellenar se manda como `null`, no como `""`."""))
             // Botón "Authorize" para pegar el token y probar los endpoints con sesión
             .addSecurityItem(new SecurityRequirement().addList(TOKEN))
             .components(new Components()
