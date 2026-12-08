@@ -49,7 +49,7 @@ public class CourtControllerTests {
     // Pista válida: la misma en JSON (lo que manda el cliente) y como record (lo que debe llegar al service)
     private static final String COURT_JSON = """
         {"name": "Pista Nueva", "price": 5.0, "active": true, "slotMinutes": 90,
-         "openTime": "16:00", "closTime": "22:00"}
+         "openTime": "16:00", "closeTime": "22:00"}
         """;
     private static final CourtCreateRequest COURT_CREATE_REQUEST = new CourtCreateRequest("Pista Nueva", new BigDecimal("5.0"), true, 90,
                                                                        LocalTime.of(16, 0), LocalTime.of(22, 0));
@@ -60,7 +60,7 @@ public class CourtControllerTests {
     // Pista con la apertura posterior al cierre
     private static final String INVALID_HOURS_JSON = """
         {"name": "Pista Nueva", "price": 5.0, "active": true, "slotMinutes": 90,
-         "openTime": "22:00", "closTime": "16:00"}
+         "openTime": "22:00", "closeTime": "16:00"}
         """;
 
     @Autowired
@@ -214,6 +214,24 @@ public class CourtControllerTests {
             .expectBody()
                 .jsonPath("$.status").isEqualTo(400)
                 .jsonPath("$.detail").isEqualTo(INVALID_HOURS_MESSAGE);
+    }
+
+    @Test
+    @DisplayName ("Should point out the name when an admin creates a court without it")
+    void shouldGetInvalidName_whenAdminCreatesCourtWithoutName(){
+        restTestClient.post()
+            .uri("/courts")
+            .header("Authorization", "Bearer tokenAdmin")
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(COURT_JSON.replace("\"name\": \"Pista Nueva\", ", ""))
+            .exchange()
+            .expectStatus()
+            .isBadRequest()
+            .expectBody()
+                .jsonPath("$.errors.name").isEqualTo("El nombre es obligatorio")
+                .jsonPath("$.errors.length()").isEqualTo(1);
+
+        verify(courtService, never()).createCourt(any());
     }
 
     // ---------- PATCH /courts/{id} ----------

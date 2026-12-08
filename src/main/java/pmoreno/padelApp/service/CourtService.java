@@ -56,7 +56,7 @@ public class CourtService {
 
     @Transactional 
     public CourtResponse createCourt(CourtCreateRequest courtRequest){
-        isTimeInvalid(courtRequest.openTime(), courtRequest.closTime());
+        isTimeInvalid(courtRequest.openTime(), courtRequest.closeTime());
 
         Court c =  courtRepository.save(courtRequest.toModel());
 
@@ -83,8 +83,8 @@ public class CourtService {
         if(courtRequest.openTime() != null){
             c.setOpenTime(courtRequest.openTime());
         }
-        if(courtRequest.closTime() != null){
-            c.setCloseTime(courtRequest.closTime());
+        if(courtRequest.closeTime() != null){
+            c.setCloseTime(courtRequest.closeTime());
         }
 
         isTimeInvalid(c.getOpenTime(), c.getCloseTime());

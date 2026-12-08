@@ -13,7 +13,7 @@ Nos dimos cuenta de que la API permitía guardar pistas con la hora de cierre an
 El problema está en que `CourtRequest` se usa tanto para crear como para actualizar, y en la actualización todos los campos son opcionales: `null` significa "no lo cambies". Si un admin manda solo:
 
 ```json
-{ "closTime": "10:00" }
+{ "closeTime": "10:00" }
 ```
 
 el DTO no conoce la hora de apertura actual de la pista, que está en la base de datos. El validador tendría que devolver `true` al no tener nada con qué comparar, y la pista acabaría abriendo a las 16:00 y cerrando a las 10:00.
