@@ -17,8 +17,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.context.properties.EnableConfigurationProperties;
-import org.springframework.boot.h2console.autoconfigure.H2ConsoleProperties;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
@@ -43,7 +41,6 @@ import pmoreno.padelApp.exceptions.ResourceNotFoundException;
 import pmoreno.padelApp.service.CourtService;
 
 @Import (SecurityConfig.class)
-@EnableConfigurationProperties (H2ConsoleProperties.class)
 @WebMvcTest({CourtController.class})
 @AutoConfigureRestTestClient
 public class CourtControllerTests {
