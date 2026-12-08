@@ -13,11 +13,13 @@ import java.net.URI;
 import java.util.List;
 import java.util.UUID;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -34,6 +36,7 @@ public class TournamentController {
     }
 
     @PostMapping()
+    @ResponseStatus(HttpStatus.CREATED)
     public ResponseEntity<TournamentResponse> postTournament(@Valid @RequestBody TournamentCreateRequest tournamentRequest) {
         TournamentResponse created = tournamentService.createTournament(tournamentRequest);
 
@@ -59,6 +62,7 @@ public class TournamentController {
     // Solo ADMIN: no hay regla propia en SecurityConfig, así que cae en anyRequest().hasRole("ADMIN").
     // Baja lógica: el torneo pasa a CANCELLED y se devuelve el importe a los inscritos. 204 = cancelado
     @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
     public ResponseEntity<Void> deleteTournament(@PathVariable("id") UUID publicId, Authentication authentication) {
         // Redundante con SecurityConfig, a propósito: si una regla de seguridad cambiara por error, la baja sigue protegida
         if(!isAdmin(authentication)){

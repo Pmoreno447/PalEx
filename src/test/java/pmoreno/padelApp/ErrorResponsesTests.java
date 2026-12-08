@@ -18,8 +18,10 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.client.RestTestClient;
 
+import pmoreno.padelApp.exceptions.ProblemType;
 import pmoreno.padelApp.service.CourtService;
 
+// El contrato de docs/errors.md: todos los errores responden con el mismo formato.
 // Con el servidor arrancado de verdad: los errores que no recoge GlobalExceptionHandler pasan por la ruta interna /error,
 // y los tests de los controllers (@WebMvcTest) no hacen esa redirección
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
@@ -57,7 +59,9 @@ public class ErrorResponsesTests {
     void shouldReturnInvalidFields_whenBodyIsNotValid(){
         postBookingAsUser("{}")
             .expectStatus().isBadRequest()
+            .expectHeader().contentType(MediaType.APPLICATION_PROBLEM_JSON)
             .expectBody()
+                .jsonPath("$.type").isEqualTo("/problems/invalid-fields")
                 .jsonPath("$.errors.courtId").isEqualTo("Hay que indicar una pista.")
                 .jsonPath("$.errors.initTime").isEqualTo("La hora de inicio es obligatoria");
     }
@@ -66,7 +70,42 @@ public class ErrorResponsesTests {
     @DisplayName("Should return bad request, and not forbidden, when a user sends malformed JSON")
     void shouldReturnBadRequest_whenJsonIsMalformed(){
         postBookingAsUser("{\"courtId\":")
-            .expectStatus().isBadRequest();
+            .expectStatus().isBadRequest()
+            .expectHeader().contentType(MediaType.APPLICATION_PROBLEM_JSON)
+            .expectBody()
+                .jsonPath("$.status").isEqualTo(400)
+                .jsonPath("$.detail").isEqualTo("El cuerpo de la petición no es válido");
+    }
+
+    @Test
+    @DisplayName("Should explain an unauthorized error and keep the WWW-Authenticate header when there is no token")
+    void shouldReturnProblem_whenUnauthorized(){
+        restTestClient.get()
+            .uri("/users/me")
+            .exchange()
+            .expectStatus().isUnauthorized()
+            .expectHeader().contentType(MediaType.APPLICATION_PROBLEM_JSON)
+            .expectHeader().exists("WWW-Authenticate")
+            .expectBody()
+                .jsonPath("$.status").isEqualTo(401)
+                .jsonPath("$.detail").isEqualTo("Hay que iniciar sesión")
+                .jsonPath("$.instance").isEqualTo("/users/me");
+    }
+
+    @Test
+    @DisplayName("Should explain a forbidden error when a user calls an admin route")
+    void shouldReturnProblem_whenForbidden(){
+        restTestClient.post()
+            .uri("/courts")
+            .header("Authorization", "Bearer tokenUser")
+            .contentType(MediaType.APPLICATION_JSON)
+            .body("{}")
+            .exchange()
+            .expectStatus().isForbidden()
+            .expectHeader().contentType(MediaType.APPLICATION_PROBLEM_JSON)
+            .expectBody()
+                .jsonPath("$.status").isEqualTo(403)
+                .jsonPath("$.detail").isEqualTo("No tienes permiso para hacer esto");
     }
 
     @Test
@@ -82,6 +121,21 @@ public class ErrorResponsesTests {
             .returnResult()
             .getResponseBody();
 
-        assertThat(body).contains("500").doesNotContain("secreta").doesNotContain("IllegalStateException");
+        assertThat(body)
+            .contains("\"status\":500", "\"detail\":\"Ha ocurrido un error inesperado\"", "\"instance\":\"/courts\"")
+            .doesNotContain("secreta").doesNotContain("IllegalStateException");
+    }
+
+    @Test
+    @DisplayName("Should describe the error format in the API docs")
+    void shouldDocumentProblem(){
+        restTestClient.get()
+            .uri("/v3/api-docs")
+            .exchange()
+            .expectStatus().isOk()
+            .expectBody()
+                .jsonPath("$.paths['/bookings'].post.responses.default.content['application/problem+json'].schema.$ref")
+                    .isEqualTo("#/components/schemas/Problem")
+                .jsonPath("$.components.schemas.Problem.properties.type.enum.length()").isEqualTo(ProblemType.values().length);
     }
 }

@@ -31,6 +31,8 @@ Hace falta Java 21, Maven y una cuenta de Stripe en modo de prueba. No hay que i
 
 2. Arranca con `mvn spring-boot:run`. Usa los perfiles `dev` y `local`.
 
+Con la aplicación en marcha, la documentación de la API está en <http://localhost:8080/swagger-ui.html>: los endpoints, qué recibe y devuelve cada uno, y un botón para probarlos. Solo se publica en desarrollo.
+
 Para recibir los pagos en local, deja en marcha `stripe listen --forward-to localhost:8080/handler/stripe`. El `whsec_` es el que muestra ese comando.
 
 ## Desplegar
@@ -79,4 +81,5 @@ Algunos proveedores, como Auth0, no incluyen el correo en el token. En ese caso,
 | --- | --- |
 | [Concepto](./docs/concept.md) | Qué hace la aplicación, de dónde surge la idea y por qué se ha elegido este stack. |
 | [Arquitectura](./docs/architecture.md) | Modelo de datos, casos de uso, flujos principales y organización del código. |
+| [Errores de la API](./docs/errors.md) | El formato de los errores y qué hacer con cada uno desde el frontend. |
 | [Roadmap](./docs/roadmap.md) | Las épicas e historias de usuario previstas, con su orden de implementación. |

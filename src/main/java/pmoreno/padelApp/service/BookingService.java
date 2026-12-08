@@ -21,6 +21,7 @@ import pmoreno.padelApp.dto.Booking.BookingCreateRequest;
 import pmoreno.padelApp.dto.Booking.BookingResponse;
 import pmoreno.padelApp.exceptions.BadRequestException;
 import pmoreno.padelApp.exceptions.ConflictException;
+import pmoreno.padelApp.exceptions.ProblemType;
 import pmoreno.padelApp.exceptions.ResourceNotFoundException;
 import pmoreno.padelApp.model.Booking;
 import pmoreno.padelApp.model.BookingState;
@@ -91,7 +92,7 @@ public class BookingService {
 
         // Límite contra el acaparamiento de turnos: reservas sin pagar que un usuario puede tener a la vez
         if(bookingRepository.countByUserAndState(user, BookingState.PENDING) >= maxPendingBookings){
-            throw new ConflictException("No puedes tener más de " + maxPendingBookings + " reservas pendientes de pago");
+            throw new ConflictException("No puedes tener más de " + maxPendingBookings + " reservas pendientes de pago", ProblemType.PENDING_LIMIT);
         }
 
         Court court = courtRepository.findWithLockById(bookingRequest.courtId())
@@ -104,7 +105,7 @@ public class BookingService {
 
         // Fecha, rejilla y solape se validan en el servidor: la disponibilidad que vio el cliente puede estar desfasada o ser inventada
         if(!isAvailable(court, start)){
-            throw new ConflictException("El turno seleccionado para la fecha " + start + " no está disponible");
+            throw new ConflictException("El turno seleccionado para la fecha " + start + " no está disponible", ProblemType.SLOT_TAKEN);
         }
 
         // Nace pendiente de pago y guarda el precio actual de la pista, por si este cambia después

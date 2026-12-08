@@ -16,6 +16,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
@@ -26,6 +27,7 @@ import org.springframework.test.web.servlet.client.RestTestClient;
 import pmoreno.padelApp.config.SecurityConfig;
 import pmoreno.padelApp.config.UserJwtConverter;
 import pmoreno.padelApp.exceptions.ConflictException;
+import pmoreno.padelApp.exceptions.ProblemType;
 import pmoreno.padelApp.service.BookingService;
 
 @Import (SecurityConfig.class)
@@ -53,6 +55,27 @@ public class BookingControllerTests {
         when(jwtDecoder.decode("tokenUser")).thenReturn(userJwt);
         when(userJwtConverter.convert(userJwt))
             .thenReturn(new JwtAuthenticationToken(userJwt, List.of(new SimpleGrantedAuthority("ROLE_USER"))));
+    }
+
+    // ---------- POST /bookings ----------
+
+    @Test
+    @DisplayName("Should return conflict with its type, so the frontend can tell it apart, when the slot is taken")
+    void shouldGetConflictType_whenSlotIsTaken(){
+        when(bookingService.createNewBooking(any(), any()))
+            .thenThrow(new ConflictException("El turno no está disponible", ProblemType.SLOT_TAKEN));
+
+        restTestClient.post()
+            .uri("/bookings")
+            .header("Authorization", "Bearer tokenUser")
+            .contentType(MediaType.APPLICATION_JSON)
+            .body("{\"courtId\": 1, \"initTime\": \"2030-01-01T10:00:00\"}")
+            .exchange()
+            .expectStatus()
+            .isEqualTo(409)
+            .expectBody()
+                .jsonPath("$.type").isEqualTo("/problems/slot-taken")
+                .jsonPath("$.detail").isEqualTo("El turno no está disponible");
     }
 
     // ---------- POST /bookings/{id}/cancel ----------
