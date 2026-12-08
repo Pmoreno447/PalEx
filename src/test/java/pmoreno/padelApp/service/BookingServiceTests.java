@@ -28,6 +28,7 @@ import pmoreno.padelApp.dto.Booking.BookingCreateRequest;
 import pmoreno.padelApp.dto.Booking.BookingResponse;
 import pmoreno.padelApp.exceptions.BadRequestException;
 import pmoreno.padelApp.exceptions.ConflictException;
+import pmoreno.padelApp.exceptions.ProblemType;
 import pmoreno.padelApp.exceptions.ResourceNotFoundException;
 import pmoreno.padelApp.model.Booking;
 import pmoreno.padelApp.model.BookingState;
@@ -126,6 +127,22 @@ public class BookingServiceTests {
         );
 
         assertEquals("No puedes tener más de " + MAX_PENDING + " reservas pendientes de pago", exception.getMessage());
+        assertEquals(ProblemType.PENDING_LIMIT, exception.getType());
+        verify(bookingRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Should reject a new booking when the slot is already taken")
+    void shouldNotCreateBooking_whenSlotIsTaken(){
+        when(userRepository.findByProviderId("user-1")).thenReturn(Optional.of(userTest));
+        when(courtRepository.findWithLockById(1L)).thenReturn(Optional.of(courtTest));
+        when(bookingRepository.existsOverlapping(any(), any(), any(), any())).thenReturn(true);
+
+        ConflictException exception = assertThrows(ConflictException.class, () ->
+            bookingService.createNewBooking("user-1", new BookingCreateRequest(1L, tomorrowAt(13, 30)))
+        );
+
+        assertEquals(ProblemType.SLOT_TAKEN, exception.getType());
         verify(bookingRepository, never()).save(any());
     }
 

@@ -3,6 +3,7 @@ package pmoreno.padelApp.config;
 import java.util.List;
 
 import org.springframework.core.convert.converter.Converter;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.authentication.AbstractAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -29,14 +30,22 @@ public class UserJwtConverter implements Converter<Jwt, AbstractAuthenticationTo
     @Override
     public AbstractAuthenticationToken convert(Jwt jwt) {
         User user = userRepository.findByProviderId(jwt.getSubject())
-            .orElseGet(() -> userRepository.save(
-                new User(jwt.getSubject(), jwt.getClaimAsString("email"), Role.USER)
-            ));
+            .orElseGet(() -> register(jwt));
 
         var authorities = List.of(
             new SimpleGrantedAuthority("ROLE_" + user.getRole().name())
         );
 
         return new JwtAuthenticationToken(jwt, authorities);
+    }
+
+    // Alta en la primera petición del usuario. Si llegan varias a la vez, solo una consigue crearlo (provider_id es único)
+    // y las demás lo encuentran ya creado. Si ni así existe, el motivo era otro y se relanza el error original
+    private User register(Jwt jwt) {
+        try {
+            return userRepository.save(new User(jwt.getSubject(), jwt.getClaimAsString("email"), Role.USER));
+        } catch (DataIntegrityViolationException e) {
+            return userRepository.findByProviderId(jwt.getSubject()).orElseThrow(() -> e);
+        }
     }
 }

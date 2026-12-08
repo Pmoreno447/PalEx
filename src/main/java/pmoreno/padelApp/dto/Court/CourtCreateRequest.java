@@ -6,13 +6,15 @@ import java.time.LocalTime;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 import pmoreno.padelApp.model.Court;
 
 public record CourtCreateRequest(
-    @Size(min = 1, max = 100, message = "El nombre debe tener entre 1 y 100 caracteres")
+    @NotBlank(message = "El nombre es obligatorio")
+    @Size(max = 100, message = "El nombre no puede superar los 100 caracteres")
     String name,
 
     @NotNull(message = "El precio es obligatorio")
@@ -32,7 +34,7 @@ public record CourtCreateRequest(
     LocalTime openTime,
 
     @NotNull(message = "La hora de cierre es obligatoria")
-    LocalTime closTime
+    LocalTime closeTime
 ) {
     public static CourtCreateRequest from(Court court){
         return new CourtCreateRequest(
@@ -45,6 +47,6 @@ public record CourtCreateRequest(
     }
 
     public Court toModel(){
-        return new Court(name, price, active, slotMinutes, openTime, closTime);
+        return new Court(name, price, active, slotMinutes, openTime, closeTime);
     }
 }

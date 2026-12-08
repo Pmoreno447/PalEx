@@ -26,7 +26,7 @@ public record CourtUpdateRequest(
 
     LocalTime openTime,
 
-    LocalTime closTime
+    LocalTime closeTime
 ) {
     public static CourtUpdateRequest from(Court court){
         return new CourtUpdateRequest(
@@ -39,6 +39,6 @@ public record CourtUpdateRequest(
     }
 
     public Court toModel(){
-        return new Court(name, price, active, slotMinutes, openTime, closTime);
+        return new Court(name, price, active, slotMinutes, openTime, closeTime);
     }
 }

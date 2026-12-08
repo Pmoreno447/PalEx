@@ -37,13 +37,13 @@ public class Court {
     
     protected Court(){} // Exigido por JPA
 
-    public Court(String name, BigDecimal price, boolean active, int slotMinutes, LocalTime openTime, LocalTime closTime){
+    public Court(String name, BigDecimal price, boolean active, int slotMinutes, LocalTime openTime, LocalTime closeTime){
         this.name = name;
         this.price = price;
         this.active = active;
         this.slotMinutes = slotMinutes;
         this.openTime = openTime;
-        this.closeTime = closTime;
+        this.closeTime = closeTime;
     }
 
     public Long getId() {
